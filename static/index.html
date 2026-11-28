@@ -4,168 +4,172 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SAKHR OmniStudio</title>
-  <link rel="stylesheet" href="/static/style.css" />
-  <script type="module">
-    import mermaid from "[https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs](https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs)";
-    mermaid.initialize({ startOnLoad: false, theme: "dark" });
-    window.mermaidLib = mermaid;
-  </script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.3rem; margin-bottom: 10px; color: #38bdf8; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; background: #1e293b; padding: 10px; border-radius: 10px; margin-bottom: 10px; align-items: center; }
+    .toolbar input[type="file"], .toolbar select { flex: 1; min-width: 150px; font-size: 0.85rem; }
+    select { padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+    #chat { background: #1e293b; border-radius: 10px; padding: 14px; min-height: 48vh; max-height: 58vh; overflow-y: auto; margin-bottom: 12px; }
+    .msg { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; line-height: 1.5; white-space: pre-wrap; }
+    .user { background: #0284c7; color: #fff; margin-left: 15%; }
+    .bot { background: #334155; margin-right: 10%; }
+    .meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: #94a3b8; margin-bottom: 6px; }
+    .dl-link { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    form.chat-bar { display: flex; gap: 8px; }
+    textarea { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; resize: none; height: 48px; font-size: 1rem; }
+    button { padding: 8px 14px; border: none; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
+    button.transcript-btn { background: #22c55e; color: #052e16; }
+    button:disabled { opacity: 0.5; }
+  </style>
 </head>
 <body>
-  <div class="layout">
-    <aside class="sidebar">
-      <h2>SAKHR OmniStudio</h2>
-      <p class="muted">Free Multi-Agent Study & Analytics Engine</p>
+  <div class="container">
+    <h1>SAKHR OmniStudio</h1>
 
-      <label for="geminiKey">Gemini API Key (Free Tier)</label>
-      <input id="geminiKey" type="password" placeholder="AIza..." />
+    <div class="toolbar">
+      <select id="historySelect">
+        <option value="">-- Saved History --</option>
+      </select>
+      <button type="button" id="loadHistoryBtn">Open Saved</button>
+    </div>
 
-      <label for="groqKey">Groq API Key (2-3h Audio + LLM)</label>
-      <input id="groqKey" type="password" placeholder="gsk_..." />
+    <div class="toolbar">
+      <input type="file" id="fileInput" accept=".pdf,.txt,.md,.mp3,.wav,.m4a,.ogg,.webm,.mp4,.flac,.aac,.amr,.3gp,.opus,.wma" />
+      <select id="modeSelect">
+        <option value="lecture_notes">Full Lecture Notes (All Topics)</option>
+        <option value="summary">Summary</option>
+        <option value="flashcards">Flashcards</option>
+        <option value="mcq">Exam MCQs</option>
+      </select>
+      <button type="button" id="uploadBtn">Process File</button>
+      <button type="button" id="transcriptBtn" class="transcript-btn">Exact Transcript</button>
+    </div>
 
-      <label for="openrouterKey">OpenRouter Key (Optional Free Fallback)</label>
-      <input id="openrouterKey" type="password" placeholder="sk-or-..." />
+    <div id="chat"></div>
 
-      <div class="hint">
-        Free keys need no credit card:<br/>
-        • <code>aistudio.google.com</code><br/>
-        • <code>console.groq.com</code><br/>
-        • <code>openrouter.ai</code>
-      </div>
-    </aside>
-
-    <main class="main">
-      <section class="card">
-        <h3>1. Multi-Modal Source Ingestion</h3>
-
-        <label for="historySelect">Saved History (SQLite Cache)</label>
-        <div class="grid-2">
-          <div>
-            <select id="historySelect">
-              <option value="">-- Select a cached transcript --</option>
-            </select>
-          </div>
-          <div>
-            <button id="btnLoadHistory" type="button">Load Selected</button>
-            <button id="btnRefreshHistory" type="button" class="secondary">Refresh List</button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="docFile">Document (PDF, DOCX, TXT)</label>
-            <input id="docFile" type="file" accept=".pdf,.docx,.txt" />
-            <button id="btnExtractDoc" type="button">Extract Text</button>
-          </div>
-          <div>
-            <label for="imageFile">Slide / Diagram Image (PNG, JPG, WEBP)</label>
-            <input id="imageFile" type="file" accept=".png,.jpg,.jpeg,.webp" />
-            <button id="btnExtractImage" type="button">Analyze Image</button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label for="audioFile">Long Lecture Audio (Up to 2–3 Hours)</label>
-            <input id="audioFile" type="file" accept=".mp3,.m4a,.wav,.ogg,.webm" />
-            <button id="btnTranscribe" type="button">Transcribe Audio</button>
-          </div>
-          <div>
-            <label for="youtubeUrl">YouTube Lecture URL (Direct + Fallback)</label>
-            <input id="youtubeUrl" type="url" placeholder="[https://www.youtube.com/watch?v=](https://www.youtube.com/watch?v=)..." />
-            <button id="btnYouTube" type="button">Fetch YouTube Transcript</button>
-          </div>
-        </div>
-
-        <label for="sourceText">Active Workspace Text (<span id="charCount">0</span> chars)</label>
-        <textarea id="sourceText" rows="7" placeholder="Paste text, load history, upload a slide image, transcribe a 2-3h audio lecture, or paste a YouTube URL..."></textarea>
-      </section>
-
-      <section class="card">
-        <div class="tabs">
-          <button class="tab active" data-tab="tab-summary">Organize & Summarize</button>
-          <button class="tab" data-tab="tab-qa">Deep Q&A Agent</button>
-          <button class="tab" data-tab="tab-exam">Exam Builder</button>
-          <button class="tab" data-tab="tab-flashcards">Anki Flashcards</button>
-          <button class="tab" data-tab="tab-diagram">Diagrams & Pyramids</button>
-        </div>
-
-        <div id="tab-summary" class="tab-panel active">
-          <select id="summaryStyle">
-            <option value="High-Yield Exam Notes (bulleted, tables, bold terms)">High-Yield Exam Notes</option>
-            <option value="Complete Structured Lecture Outline (all sections)">Complete Structured Lecture Outline</option>
-            <option value="Executive Business & Data Brief">Executive Business & Data Brief</option>
-          </select>
-          <button id="btnSummarize" type="button">Generate Guide</button>
-          <button id="btnDownloadSummary" type="button" class="secondary">Download .DOCX</button>
-          <pre id="summaryOutput" class="output"></pre>
-        </div>
-
-        <div id="tab-qa" class="tab-panel">
-          <input id="qaQuestion" type="text" placeholder="Ask any question about the video, audio, slide, or document..." />
-          <button id="btnAskQA" type="button">Answer Question</button>
-          <pre id="qaOutput" class="output"></pre>
-        </div>
-
-        <div id="tab-exam" class="tab-panel">
-          <div class="grid-2">
-            <div>
-              <label for="examCount">Questions (3–30)</label>
-              <input id="examCount" type="number" min="3" max="30" value="10" />
-            </div>
-            <div>
-              <label for="examDifficulty">Question Style</label>
-              <select id="examDifficulty">
-                <option value="Application & Analysis MCQs">Application & Analysis MCQs</option>
-                <option value="Conceptual Short Answer + Model Key">Conceptual Short Answer + Model Key</option>
-              </select>
-            </div>
-          </div>
-          <button id="btnBuildExam" type="button">Build Exam</button>
-          <button id="btnDownloadExam" type="button" class="secondary">Download Exam .DOCX</button>
-          <pre id="examOutput" class="output"></pre>
-        </div>
-
-        <div id="tab-flashcards" class="tab-panel">
-          <div class="grid-2">
-            <div>
-              <label for="ankiDeckTitle">Deck Title</label>
-              <input id="ankiDeckTitle" type="text" value="SAKHR Lecture Deck" />
-            </div>
-            <div>
-              <label for="ankiCount">Cards (3–40)</label>
-              <input id="ankiCount" type="number" min="3" max="40" value="15" />
-            </div>
-          </div>
-          <button id="btnBuildFlashcards" type="button">Generate Flashcards</button>
-          <button id="btnDownloadApkg" type="button" class="secondary">Download .APKG</button>
-          <pre id="flashcardsPreview" class="output"></pre>
-        </div>
-
-        <div id="tab-diagram" class="tab-panel">
-          <div class="grid-2">
-            <div>
-              <label for="diagramStyle">Visualization Type</label>
-              <select id="diagramStyle">
-                <option value="flowchart">Process / Pathway Flowchart</option>
-                <option value="pyramid">Hierarchical Pyramid</option>
-                <option value="mindmap">Concept Mind Map</option>
-                <option value="analytics_pie">Analytics & Data Breakdown (Pie)</option>
-                <option value="sequence">Interaction / Sequence Diagram</option>
-              </select>
-            </div>
-            <div>
-              <label for="diagramGoal">What to Visualize</label>
-              <input id="diagramGoal" type="text" value="Key hierarchy, steps, and relationships" />
-            </div>
-          </div>
-          <button id="btnBuildDiagram" type="button">Render Visual</button>
-          <pre id="mermaidCode" class="output"></pre>
-          <div id="diagramRender" class="diagram-box"></div>
-        </div>
-      </section>
-    </main>
+    <form class="chat-bar" id="chatForm">
+      <textarea id="prompt" placeholder="Ask a medical or coding question..." required></textarea>
+      <button type="submit" id="sendBtn">Send</button>
+    </form>
   </div>
-  <script src="/static/app.js"></script>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("chatForm");
+    const promptInput = document.getElementById("prompt");
+    const sendBtn = document.getElementById("sendBtn");
+    const fileInput = document.getElementById("fileInput");
+    const modeSelect = document.getElementById("modeSelect");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const transcriptBtn = document.getElementById("transcriptBtn");
+    const historySelect = document.getElementById("historySelect");
+    const loadHistoryBtn = document.getElementById("loadHistoryBtn");
+
+    function addMessage(text, role, meta = "", entryId = null) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      if (meta || entryId) {
+        const m = document.createElement("div");
+        m.className = "meta";
+        const span = document.createElement("span");
+        span.textContent = meta;
+        m.appendChild(span);
+        if (entryId) {
+          const a = document.createElement("a");
+          a.href = `/history/${entryId}/download`;
+          a.className = "dl-link";
+          a.textContent = "Download .md";
+          m.appendChild(a);
+        }
+        div.appendChild(m);
+      }
+      const body = document.createElement("div");
+      body.textContent = text;
+      div.appendChild(body);
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function refreshHistory() {
+      const res = await fetch("/history");
+      const data = await res.json();
+      historySelect.innerHTML = '<option value="">-- Saved History --</option>';
+      for (const item of data.items) {
+        const opt = document.createElement("option");
+        opt.value = item.id;
+        opt.textContent = `[${item.mode}] ${item.title} (${item.created_at})`;
+        historySelect.appendChild(opt);
+      }
+    }
+
+    loadHistoryBtn.addEventListener("click", async () => {
+      const id = historySelect.value;
+      if (!id) return;
+      const res = await fetch(`/history/${id}`);
+      const data = await res.json();
+      addMessage(data.content, "bot", `SAVED • ${data.mode.toUpperCase()} (${data.title})`, data.id);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+
+      addMessage(prompt, "user", "You");
+      promptInput.value = "";
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Request failed");
+        addMessage(data.text, "bot", `${data.provider} • ${data.model}`, data.id);
+        refreshHistory();
+      } catch (err) {
+        addMessage(`Error: ${err.message}`, "bot", "System");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    async function handleFileUpload(mode, activeBtn, defaultLabel) {
+      const file = fileInput.files[0];
+      if (!file) return alert("Select an audio, PDF, or TXT file first.");
+
+      addMessage(`Uploaded: ${file.name} (${mode})`, "user", "You");
+      uploadBtn.disabled = true;
+      transcriptBtn.disabled = true;
+      activeBtn.textContent = "Processing...";
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("mode", mode);
+
+      try {
+        const res = await fetch("/upload", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        addMessage(data.text, "bot", `${data.provider} • ${data.mode.toUpperCase()} (${data.filename})`, data.id);
+        refreshHistory();
+      } catch (err) {
+        addMessage(`Error: ${err.message}`, "bot", "System");
+      } finally {
+        uploadBtn.disabled = false;
+        transcriptBtn.disabled = false;
+        activeBtn.textContent = defaultLabel;
+      }
+    }
+
+    uploadBtn.addEventListener("click", () => handleFileUpload(modeSelect.value, uploadBtn, "Process File"));
+    transcriptBtn.addEventListener("click", () => handleFileUpload("verbatim_transcript", transcriptBtn, "Exact Transcript"));
+
+    refreshHistory();
+  </script>
 </body>
 </html>
