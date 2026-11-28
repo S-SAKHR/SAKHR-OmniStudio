@@ -9,9 +9,9 @@
     .container { max-width: 720px; margin: 0 auto; }
     h1 { font-size: 1.3rem; margin-bottom: 10px; color: #38bdf8; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; background: #1e293b; padding: 10px; border-radius: 10px; margin-bottom: 10px; align-items: center; }
-    .toolbar input[type="file"], .toolbar select { flex: 1; min-width: 150px; font-size: 0.85rem; }
-    select { padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; }
-    #chat { background: #1e293b; border-radius: 10px; padding: 14px; min-height: 48vh; max-height: 58vh; overflow-y: auto; margin-bottom: 12px; }
+    .toolbar input[type="file"], .toolbar input[type="url"], .toolbar select { flex: 1; min-width: 150px; font-size: 0.85rem; }
+    input[type="url"], select { padding: 8px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+    #chat { background: #1e293b; border-radius: 10px; padding: 14px; min-height: 44vh; max-height: 54vh; overflow-y: auto; margin-bottom: 12px; }
     .msg { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; line-height: 1.5; white-space: pre-wrap; }
     .user { background: #0284c7; color: #fff; margin-left: 15%; }
     .bot { background: #334155; margin-right: 10%; }
@@ -21,6 +21,8 @@
     textarea { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; resize: none; height: 48px; font-size: 1rem; }
     button { padding: 8px 14px; border: none; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
     button.transcript-btn { background: #22c55e; color: #052e16; }
+    button.danger-btn { background: #ef4444; color: #fff; }
+    button.yt-btn { background: #f59e0b; color: #1c1917; }
     button:disabled { opacity: 0.5; }
   </style>
 </head>
@@ -32,7 +34,13 @@
       <select id="historySelect">
         <option value="">-- Saved History --</option>
       </select>
-      <button type="button" id="loadHistoryBtn">Open Saved</button>
+      <button type="button" id="loadHistoryBtn">Open</button>
+      <button type="button" id="deleteHistoryBtn" class="danger-btn">Delete</button>
+    </div>
+
+    <div class="toolbar">
+      <input type="url" id="ytInput" placeholder="Paste YouTube lecture URL..." />
+      <button type="button" id="ytBtn" class="yt-btn">Process YouTube</button>
     </div>
 
     <div class="toolbar">
@@ -66,6 +74,9 @@
     const transcriptBtn = document.getElementById("transcriptBtn");
     const historySelect = document.getElementById("historySelect");
     const loadHistoryBtn = document.getElementById("loadHistoryBtn");
+    const deleteHistoryBtn = document.getElementById("deleteHistoryBtn");
+    const ytInput = document.getElementById("ytInput");
+    const ytBtn = document.getElementById("ytBtn");
 
     function addMessage(text, role, meta = "", entryId = null) {
       const div = document.createElement("div");
@@ -77,11 +88,25 @@
         span.textContent = meta;
         m.appendChild(span);
         if (entryId) {
+          const links = document.createElement("span");
+          links.style.display = "flex";
+          links.style.gap = "10px";
+
+          if (meta.toUpperCase().includes("FLASHCARDS")) {
+            const anki = document.createElement("a");
+            anki.href = `/history/${entryId}/anki`;
+            anki.className = "dl-link";
+            anki.style.color = "#4ade80";
+            anki.textContent = "Anki .csv";
+            links.appendChild(anki);
+          }
+
           const a = document.createElement("a");
           a.href = `/history/${entryId}/download`;
           a.className = "dl-link";
           a.textContent = "Download .md";
-          m.appendChild(a);
+          links.appendChild(a);
+          m.appendChild(links);
         }
         div.appendChild(m);
       }
@@ -110,6 +135,41 @@
       const res = await fetch(`/history/${id}`);
       const data = await res.json();
       addMessage(data.content, "bot", `SAVED • ${data.mode.toUpperCase()} (${data.title})`, data.id);
+    });
+
+    deleteHistoryBtn.addEventListener("click", async () => {
+      const id = historySelect.value;
+      if (!id) return;
+      await fetch(`/history/${id}`, { method: "DELETE" });
+      refreshHistory();
+    });
+
+    ytBtn.addEventListener("click", async () => {
+      const url = ytInput.value.trim();
+      if (!url) return alert("Paste a YouTube URL first.");
+
+      const mode = modeSelect.value;
+      addMessage(`YouTube: ${url} (${mode})`, "user", "You");
+      ytBtn.disabled = true;
+      ytBtn.textContent = "Processing...";
+
+      try {
+        const res = await fetch("/youtube", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, mode })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "YouTube request failed");
+        addMessage(data.text, "bot", `${data.provider} • ${data.mode.toUpperCase()} (${data.filename})`, data.id);
+        ytInput.value = "";
+        refreshHistory();
+      } catch (err) {
+        addMessage(`Error: ${err.message}`, "bot", "System");
+      } finally {
+        ytBtn.disabled = false;
+        ytBtn.textContent = "Process YouTube";
+      }
     });
 
     form.addEventListener("submit", async (e) => {

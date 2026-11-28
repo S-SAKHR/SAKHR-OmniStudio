@@ -1,4 +1,5 @@
 import asyncio
+import re
 import tempfile
 from contextlib import asynccontextmanager
 from io import BytesIO
@@ -7,8 +8,10 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
+from youtube_transcript_api import YouTubeTranscriptApi
+from core.anki_export import flashcards_to_csv
 from core.llm_router import LLMRouter
-from core.storage import get_entry, init_db, list_entries, save_entry
+from core.storage import delete_entry, get_entry, init_db, list_entries, save_entry
 
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".webm", ".mp4", ".flac", ".aac", ".amr", ".3gp", ".opus", ".wma"}
 TEXT_EXTS = {".txt", ".md"}
@@ -38,6 +41,22 @@ MODE_PROMPTS = {
     "flashcards": "Generate 10 concise Q&A flashcards (format: Q: ... / A: ...) covering the most important concepts in the following content:\n\n",
     "mcq": "Write 5 multiple-choice exam questions (4 options A-D each) with the correct answer and a 1-sentence explanation for each based on the following content:\n\n",
 }
+
+
+def extract_youtube_id(url: str) -> str:
+    match = re.search(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})", url)
+    if not match:
+        raise ValueError("Invalid YouTube URL.")
+    return match.group(1)
+
+
+def fetch_youtube_transcript(video_id: str) -> str:
+    api = YouTubeTranscriptApi()
+    if hasattr(api, "fetch"):
+        snippets = api.fetch(video_id, languages=["en", "ar"])
+        return " ".join(s.text for s in snippets).strip()
+    snippets = YouTubeTranscriptApi.get_transcript(video_id, languages=["en", "ar"])
+    return " ".join(s["text"] for s in snippets).strip()
 
 
 async def split_audio_into_chunks(raw_bytes: bytes, ext: str) -> list[tuple[str, bytes]]:
@@ -82,6 +101,11 @@ class ChatRequest(BaseModel):
     max_tokens: int = Field(default=2048, ge=1, le=8192)
 
 
+class YouTubeRequest(BaseModel):
+    url: str = Field(..., min_length=10)
+    mode: str = "lecture_notes"
+
+
 @app.get("/")
 async def home():
     return FileResponse("static/index.html")
@@ -104,6 +128,13 @@ async def history_detail(entry_id: int):
     if not entry:
         raise HTTPException(status_code=404, detail="History item not found.")
     return entry
+
+
+@app.delete("/history/{entry_id}")
+async def history_delete(entry_id: int):
+    if not delete_entry(entry_id):
+        raise HTTPException(status_code=404, detail="History item not found.")
+    return {"status": "deleted", "id": entry_id}
 
 
 @app.get("/history/{entry_id}/download")
@@ -132,6 +163,40 @@ async def chat(payload: ChatRequest, request: Request):
         return result
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.post("/youtube")
+async def process_youtube(payload: YouTubeRequest, request: Request):
+    try:
+        video_id = extract_youtube_id(payload.url)
+        transcript = await asyncio.to_thread(fetch_youtube_transcript, video_id)
+        if not transcript:
+            raise HTTPException(status_code=422, detail="No transcript available for this video.")
+
+        instruction = MODE_PROMPTS.get(payload.mode, MODE_PROMPTS["lecture_notes"])
+        token_limit = 8192 if payload.mode == "verbatim_transcript" else (4096 if payload.mode == "lecture_notes" else 1800)
+
+        result = await request.app.state.llm.generate(
+            prompt=instruction + transcript[:150000],
+            temperature=0.1 if payload.mode == "verbatim_transcript" else 0.3,
+            max_tokens=token_limit,
+        )
+        title = f"YT:{video_id}"
+        entry_id = save_entry(title, payload.mode, result["provider"], result["text"])
+        return {
+            "id": entry_id,
+            "filename": title,
+            "mode": payload.mode,
+            "provider": result["provider"],
+            "model": result["model"],
+            "text": result["text"],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"YouTube processing failed: {exc}")
 
 
 @app.post("/upload")
@@ -191,3 +256,19 @@ async def upload_file(
         raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc))
+
+
+@app.get("/history/{entry_id}/anki")
+async def history_anki_export(entry_id: int):
+    entry = get_entry(entry_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="History item not found.")
+    csv_data = flashcards_to_csv(entry["content"])
+    if not csv_data.strip():
+        raise HTTPException(status_code=422, detail="No Q:/A: flashcards found in this entry.")
+    safe_name = f"SAKHR_anki_{entry['id']}.csv"
+    return PlainTextResponse(
+        content=csv_data,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+    )

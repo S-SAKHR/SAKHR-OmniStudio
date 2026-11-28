@@ -45,3 +45,9 @@ def get_entry(entry_id: int) -> dict | None:
         conn.row_factory = sqlite3.Row
         row = conn.execute("SELECT * FROM history WHERE id = ?", (entry_id,)).fetchone()
         return dict(row) if row else None
+
+
+def delete_entry(entry_id: int) -> bool:
+    with sqlite3.connect(DB_PATH) as conn:
+        cur = conn.execute("DELETE FROM history WHERE id = ?", (entry_id,))
+        return cur.rowcount > 0
