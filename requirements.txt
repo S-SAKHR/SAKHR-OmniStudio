@@ -7,3 +7,4 @@ pypdf
 youtube-transcript-api
 pytest
 httpx
+google-genai
