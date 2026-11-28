@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-multipart
+google-genai
+groq
+pypdf
+python-docx
+python-dotenv
+youtube-transcript-api
+yt-dlp
+genanki
+pytest
+httpx

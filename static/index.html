@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAKHR OmniStudio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script type="module">
+    import mermaid from "[https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs](https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs)";
+    mermaid.initialize({ startOnLoad: false, theme: "dark" });
+    window.mermaidLib = mermaid;
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <h2>SAKHR OmniStudio</h2>
+      <p class="muted">Free Multi-Agent Study & Analytics Engine</p>
+
+      <label for="geminiKey">Gemini API Key (Free Tier)</label>
+      <input id="geminiKey" type="password" placeholder="AIza..." />
+
+      <label for="groqKey">Groq API Key (2-3h Audio + LLM)</label>
+      <input id="groqKey" type="password" placeholder="gsk_..." />
+
+      <label for="openrouterKey">OpenRouter Key (Optional Free Fallback)</label>
+      <input id="openrouterKey" type="password" placeholder="sk-or-..." />
+
+      <div class="hint">
+        Free keys need no credit card:<br/>
+        • <code>aistudio.google.com</code><br/>
+        • <code>console.groq.com</code><br/>
+        • <code>openrouter.ai</code>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="card">
+        <h3>1. Multi-Modal Source Ingestion</h3>
+
+        <label for="historySelect">Saved History (SQLite Cache)</label>
+        <div class="grid-2">
+          <div>
+            <select id="historySelect">
+              <option value="">-- Select a cached transcript --</option>
+            </select>
+          </div>
+          <div>
+            <button id="btnLoadHistory" type="button">Load Selected</button>
+            <button id="btnRefreshHistory" type="button" class="secondary">Refresh List</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="docFile">Document (PDF, DOCX, TXT)</label>
+            <input id="docFile" type="file" accept=".pdf,.docx,.txt" />
+            <button id="btnExtractDoc" type="button">Extract Text</button>
+          </div>
+          <div>
+            <label for="imageFile">Slide / Diagram Image (PNG, JPG, WEBP)</label>
+            <input id="imageFile" type="file" accept=".png,.jpg,.jpeg,.webp" />
+            <button id="btnExtractImage" type="button">Analyze Image</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="audioFile">Long Lecture Audio (Up to 2–3 Hours)</label>
+            <input id="audioFile" type="file" accept=".mp3,.m4a,.wav,.ogg,.webm" />
+            <button id="btnTranscribe" type="button">Transcribe Audio</button>
+          </div>
+          <div>
+            <label for="youtubeUrl">YouTube Lecture URL (Direct + Fallback)</label>
+            <input id="youtubeUrl" type="url" placeholder="[https://www.youtube.com/watch?v=](https://www.youtube.com/watch?v=)..." />
+            <button id="btnYouTube" type="button">Fetch YouTube Transcript</button>
+          </div>
+        </div>
+
+        <label for="sourceText">Active Workspace Text (<span id="charCount">0</span> chars)</label>
+        <textarea id="sourceText" rows="7" placeholder="Paste text, load history, upload a slide image, transcribe a 2-3h audio lecture, or paste a YouTube URL..."></textarea>
+      </section>
+
+      <section class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="tab-summary">Organize & Summarize</button>
+          <button class="tab" data-tab="tab-qa">Deep Q&A Agent</button>
+          <button class="tab" data-tab="tab-exam">Exam Builder</button>
+          <button class="tab" data-tab="tab-flashcards">Anki Flashcards</button>
+          <button class="tab" data-tab="tab-diagram">Diagrams & Pyramids</button>
+        </div>
+
+        <div id="tab-summary" class="tab-panel active">
+          <select id="summaryStyle">
+            <option value="High-Yield Exam Notes (bulleted, tables, bold terms)">High-Yield Exam Notes</option>
+            <option value="Complete Structured Lecture Outline (all sections)">Complete Structured Lecture Outline</option>
+            <option value="Executive Business & Data Brief">Executive Business & Data Brief</option>
+          </select>
+          <button id="btnSummarize" type="button">Generate Guide</button>
+          <button id="btnDownloadSummary" type="button" class="secondary">Download .DOCX</button>
+          <pre id="summaryOutput" class="output"></pre>
+        </div>
+
+        <div id="tab-qa" class="tab-panel">
+          <input id="qaQuestion" type="text" placeholder="Ask any question about the video, audio, slide, or document..." />
+          <button id="btnAskQA" type="button">Answer Question</button>
+          <pre id="qaOutput" class="output"></pre>
+        </div>
+
+        <div id="tab-exam" class="tab-panel">
+          <div class="grid-2">
+            <div>
+              <label for="examCount">Questions (3–30)</label>
+              <input id="examCount" type="number" min="3" max="30" value="10" />
+            </div>
+            <div>
+              <label for="examDifficulty">Question Style</label>
+              <select id="examDifficulty">
+                <option value="Application & Analysis MCQs">Application & Analysis MCQs</option>
+                <option value="Conceptual Short Answer + Model Key">Conceptual Short Answer + Model Key</option>
+              </select>
+            </div>
+          </div>
+          <button id="btnBuildExam" type="button">Build Exam</button>
+          <button id="btnDownloadExam" type="button" class="secondary">Download Exam .DOCX</button>
+          <pre id="examOutput" class="output"></pre>
+        </div>
+
+        <div id="tab-flashcards" class="tab-panel">
+          <div class="grid-2">
+            <div>
+              <label for="ankiDeckTitle">Deck Title</label>
+              <input id="ankiDeckTitle" type="text" value="SAKHR Lecture Deck" />
+            </div>
+            <div>
+              <label for="ankiCount">Cards (3–40)</label>
+              <input id="ankiCount" type="number" min="3" max="40" value="15" />
+            </div>
+          </div>
+          <button id="btnBuildFlashcards" type="button">Generate Flashcards</button>
+          <button id="btnDownloadApkg" type="button" class="secondary">Download .APKG</button>
+          <pre id="flashcardsPreview" class="output"></pre>
+        </div>
+
+        <div id="tab-diagram" class="tab-panel">
+          <div class="grid-2">
+            <div>
+              <label for="diagramStyle">Visualization Type</label>
+              <select id="diagramStyle">
+                <option value="flowchart">Process / Pathway Flowchart</option>
+                <option value="pyramid">Hierarchical Pyramid</option>
+                <option value="mindmap">Concept Mind Map</option>
+                <option value="analytics_pie">Analytics & Data Breakdown (Pie)</option>
+                <option value="sequence">Interaction / Sequence Diagram</option>
+              </select>
+            </div>
+            <div>
+              <label for="diagramGoal">What to Visualize</label>
+              <input id="diagramGoal" type="text" value="Key hierarchy, steps, and relationships" />
+            </div>
+          </div>
+          <button id="btnBuildDiagram" type="button">Render Visual</button>
+          <pre id="mermaidCode" class="output"></pre>
+          <div id="diagramRender" class="diagram-box"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
